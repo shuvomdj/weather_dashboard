@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container mt-5">
+
+        <div class="text-center mb-4">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="img-fluid" style="max-height: 100px;">
+        </div>
+        <h1 class="text-center">Weather Dashboard</h1>
+        <form method="POST" class="mb-3">
+            <div class="input-group">
+                <input type="text" name="city" class="form-control" placeholder="Enter city name" required>
+                <div class="input-group-append">
+                    <button type="submit" class="btn btn-primary">Get Weather</button>
+                </div>
+            </div>
+        </form>
+
+        <ul class="nav nav-tabs" id="myTab" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link active" id="current-weather-tab" data-toggle="tab" href="#current-weather" role="tab" aria-controls="current-weather" aria-selected="true">
+                    <i class="fas fa-cloud-sun"></i> Current Weather
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="forecast-tab" data-toggle="tab" href="#forecast" role="tab" aria-controls="forecast" aria-selected="false">
+                    <i class="fas fa-calendar-alt"></i> Forecast
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="air-pollution-tab" data-toggle="tab" href="#air-pollution" role="tab" aria-controls="air-pollution" aria-selected="false">
+                    <i class="fas fa-smog"></i> Air Quality
+                </a>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="myTabContent">
+            <div class="tab-pane fade show active" id="current-weather" role="tabpanel" aria-labelledby="current-weather-tab">
+                {% if weather_data %}
+                <h2 class="mt-3">Current Weather for {{ weather_data.city }}</h2>
+                <table class="table table-bordered">
+                    <tr><td>Temperature:</td><td>{{ weather_data.temperature }} °C</td></tr>
+                    <tr><td>Feels Like:</td><td>{{ weather_data.feels_like }} °C</td></tr>
+                    <tr><td>Min Temperature:</td><td>{{ weather_data.temp_min }} °C</td></tr>
+                    <tr><td>Max Temperature:</td><td>{{ weather_data.temp_max }} °C</td></tr>
+                    <tr><td>Description:</td><td>{{ weather_data.description }}</td></tr>
+                    <tr><td>Humidity:</td><td>{{ weather_data.humidity }}%</td></tr>
+                    <tr><td>Pressure:</td><td>{{ weather_data.pressure }} hPa</td></tr>
+                    <tr><td>Wind Speed:</td><td>{{ weather_data.wind_speed }} m/s</td></tr>
+                    <tr><td>Cloudiness:</td><td>{{ weather_data.cloudiness }}%</td></tr>
+                    <tr><td>Visibility:</td><td>{{ weather_data.visibility }} m</td></tr>
+                   <tr><td>Sunrise:</td><td>{{ weather_data.sunrise | format_time(weather_data.timezone) }}</td></tr>
+<tr><td>Sunset:</td><td>{{ weather_data.sunset | format_time(weather_data.timezone) }}</td></tr>
+                </table>
+                {% endif %}
+            </div>
+            <div class="tab-pane fade" id="forecast" role="tabpanel" aria-labelledby="forecast-tab">
+                {% if forecast_data %}
+                <h2 class="mt-3">5-Day Forecast (3-hour intervals)</h2>
+                <div style="overflow-x:auto;">
+                    <table class="table table-bordered forecast-table">
+                        <thead>
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Temperature (°C)</th>
+                                <th>Weather</th>
+                                <th>Wind (m/s)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for forecast in forecast_data.list %}
+                            <tr>
+                                <td>{{ forecast.dt_txt }}</td>
+                                <td>{{ forecast.main.temp }} °C</td>
+                                <td>{{ forecast.weather[0].description }}</td>
+                                <td>{{ forecast.wind.speed }} ({{ forecast.wind.deg }}°)</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <canvas id="forecastChart"></canvas>
+                <script>
+                    const labels = {{ forecast_data.list | map(attribute='dt_txt') | list | tojson }};
+                    const temps = {{ forecast_data.list | map(attribute='main.temp') | list | tojson }};
+
+                    const ctx = document.getElementById('forecastChart').getContext('2d');
+                    const forecastChart = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: 'Temperature (°C)',
+                                data: temps,
+                                borderColor: 'rgba(75, 192, 192, 1)',
+                                borderWidth: 1,
+                                fill: false
+                            }]
+                        },
+                        options: {
+                            scales: {
+                                x: {
+                                    title: {
+                                        display: true,
+                                        text: 'Date & Time'
+                                    }
+                                },
+                                y: {
+                                    title: {
+                                        display: true,
+                                        text: 'Temperature (°C)'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                </script>
+                {% endif %}
+            </div>
+            <div class="tab-pane fade" id="air-pollution" role="tabpanel" aria-labelledby="air-pollution-tab">
+                {% if air_pollution_data %}
+                <h2 class="mt-3">Air Quality Data</h2>
+                <table class="table table-bordered air-pollution-table">
+                    <thead>
+                        <tr>
+                            <th>Component</th>
+                            <th>Value (µg/m³)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for comp, value in air_pollution_data.list[0].components.items() %}
+                        <tr>
+                            <td>{{ comp | upper }}</td>
+                            <td>{{ value }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <canvas id="pollutionChart"></canvas>
+                <script>
+                    const components = {{ air_pollution_data.list[0].components.keys() | list | tojson }};
+                    const values = {{ air_pollution_data.list[0].components.values() | list | tojson }};
+
+                    const ctxPollution = document.getElementById('pollutionChart').getContext('2d');
+                    const pollutionChart = new Chart(ctxPollution, {
+                        type: 'bar',
+                        data: {
+                            labels: components,
+                            datasets: [{
+                                label: 'Value (µg/m³)',
+                                data: values,
+                                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                                borderColor: 'rgba(54, 162, 235, 1)',
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            scales: {
+                                x: {
+                                    title: {
+                                        display: true,
+                                        text: 'Component'
+                                    }
+                                },
+                                y: {
+                                    title: {
+                                        display: true,
+                                        text: 'Value (µg/m³)'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                </script>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Professional Footer -->
+        <div class="text-center mt-4 mb-2" style="font-size: 14px; color: #555;">
+            &copy; 2025 Shuvo. All rights reserved.
+        </div>
+
+    </div>
+</body>
+</html>
